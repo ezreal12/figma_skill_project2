@@ -1,0 +1,10 @@
+{
+  "name": "figma-modify-colors",
+  "version": "1.0.0",
+  "description": "Set fill and stroke colors for Figma nodes",
+  "main": "scripts/figma_client.js",
+  "dependencies": {
+    "ws": "^8.14.2",
+    "uuid": "^9.0.1"
+  }
+}
