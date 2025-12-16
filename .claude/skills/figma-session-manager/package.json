@@ -1,0 +1,10 @@
+{
+  "name": "figma-session-manager",
+  "version": "1.0.0",
+  "description": "Manage Figma WebSocket sessions and channels",
+  "main": "scripts/figma_client.js",
+  "dependencies": {
+    "ws": "^8.14.2",
+    "uuid": "^9.0.1"
+  }
+}
