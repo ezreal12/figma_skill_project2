@@ -1,0 +1,10 @@
+{
+  "name": "figma-scanning",
+  "version": "1.0.0",
+  "description": "Scan Figma nodes by text or type",
+  "main": "scripts/figma_client.js",
+  "dependencies": {
+    "ws": "^8.14.2",
+    "uuid": "^9.0.1"
+  }
+}
