@@ -1,0 +1,10 @@
+{
+  "name": "figma-modify-geometry",
+  "version": "1.0.0",
+  "description": "Modify Figma node geometry - move, resize, clone, corner radius",
+  "main": "scripts/figma_client.js",
+  "dependencies": {
+    "ws": "^8.14.2",
+    "uuid": "^9.0.1"
+  }
+}
