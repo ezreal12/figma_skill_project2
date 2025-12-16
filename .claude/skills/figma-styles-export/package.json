@@ -1,0 +1,10 @@
+{
+  "name": "figma-styles-export",
+  "version": "1.0.0",
+  "description": "Access Figma styles and export images",
+  "main": "scripts/figma_client.js",
+  "dependencies": {
+    "ws": "^8.14.2",
+    "uuid": "^9.0.1"
+  }
+}
