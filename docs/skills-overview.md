@@ -37,3 +37,13 @@ const doc = require('.claude/skills/figma-document-selection/scripts/figma_clien
 const info = await doc.getDocumentInfo();
 console.log(info);
 ```
+
+## WebSocket Client Template
+
+All skills use `docs/websocket-client-template.js` as the base.
+
+**Key functions:**
+- `joinChannel(name)` - Join a Figma channel
+- `sendCommandToFigma(command, params, timeout)` - Execute Figma command
+- `getCurrentChannel()` - Get current channel name
+- `isConnected()` - Check connection status
