@@ -1,0 +1,10 @@
+{
+  "name": "figma-create-elements",
+  "version": "1.0.0",
+  "description": "Create rectangles, frames, and text elements in Figma",
+  "main": "scripts/figma_client.js",
+  "dependencies": {
+    "ws": "^8.14.2",
+    "uuid": "^9.0.1"
+  }
+}
