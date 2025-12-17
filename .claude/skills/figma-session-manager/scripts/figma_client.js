@@ -22,68 +22,109 @@ const pendingRequests = new Map();
  * Connect to WebSocket server
  */
 function connectToFigma() {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    return; // Already connected
-  }
-
-  ws = new WebSocket(WS_URL);
-
-  ws.on('open', () => {
-    console.error('[INFO] Connected to Figma WebSocket server');
-  });
-
-  ws.on('message', (data) => {
-    try {
-      const json = JSON.parse(data.toString());
-
-      // Handle responses
-      if (json.type === 'broadcast' && json.message) {
-        const msgId = json.message.id;
-        const request = pendingRequests.get(msgId);
-
-        if (request) {
-          clearTimeout(request.timeout);
-
-          if (json.message.error) {
-            request.reject(new Error(json.message.error));
-          } else {
-            request.resolve(json.message.result);
-          }
-
-          pendingRequests.delete(msgId);
-        }
-      }
-
-      // Handle progress updates (extend timeout)
-      if (json.type === 'progress_update') {
-        const msgId = json.message.id;
-        const request = pendingRequests.get(msgId);
-
-        if (request) {
-          request.lastActivity = Date.now();
-          clearTimeout(request.timeout);
-
-          // Reset timeout
-          request.timeout = setTimeout(() => {
-            if (pendingRequests.has(msgId)) {
-              pendingRequests.delete(msgId);
-              request.reject(new Error('Request to Figma timed out'));
-            }
-          }, DEFAULT_TIMEOUT);
-        }
-      }
-    } catch (err) {
-      console.error('[ERROR] Failed to parse WebSocket message:', err);
+  return new Promise((resolve, reject) => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      resolve(); // Already connected
+      return;
     }
-  });
 
-  ws.on('error', (err) => {
-    console.error('[ERROR] WebSocket error:', err);
-  });
+    if (ws && ws.readyState === WebSocket.CONNECTING) {
+      // Wait for connection
+      const checkState = () => {
+        if (ws.readyState === WebSocket.OPEN) {
+          resolve();
+        } else if (ws.readyState === WebSocket.CLOSED) {
+          reject(new Error('WebSocket connection failed'));
+        } else {
+          setTimeout(checkState, 50);
+        }
+      };
+      checkState();
+      return;
+    }
 
-  ws.on('close', () => {
-    console.error('[WARN] Disconnected from Figma WebSocket server');
-    ws = null;
+    ws = new WebSocket(WS_URL);
+
+    ws.on('open', () => {
+      console.error('[INFO] Connected to Figma WebSocket server');
+      resolve();
+    });
+
+    ws.on('message', (data) => {
+      try {
+        const json = JSON.parse(data.toString());
+
+        // Handle broadcast responses
+        if (json.type === 'broadcast' && json.message) {
+          const msgId = json.message.id;
+          const request = pendingRequests.get(msgId);
+
+          if (request) {
+            clearTimeout(request.timeout);
+
+            if (json.message.error) {
+              request.reject(new Error(json.message.error));
+            } else {
+              request.resolve(json.message.result);
+            }
+
+            pendingRequests.delete(msgId);
+          }
+        }
+
+        // Handle system/success responses (for join, etc.)
+        if ((json.type === 'system' || json.type === 'success') && json.message) {
+          // Check if message has an id field
+          if (typeof json.message === 'object' && json.message.id) {
+            const msgId = json.message.id;
+            const request = pendingRequests.get(msgId);
+            if (request) {
+              clearTimeout(request.timeout);
+              request.resolve(json.message.result || json.message);
+              pendingRequests.delete(msgId);
+            }
+          }
+        }
+
+        // Handle progress updates (extend timeout)
+        if (json.type === 'progress_update' && json.message) {
+          const msgId = json.message.id;
+          const request = pendingRequests.get(msgId);
+
+          if (request) {
+            request.lastActivity = Date.now();
+            clearTimeout(request.timeout);
+
+            // Reset timeout
+            request.timeout = setTimeout(() => {
+              if (pendingRequests.has(msgId)) {
+                pendingRequests.delete(msgId);
+                request.reject(new Error('Request to Figma timed out'));
+              }
+            }, DEFAULT_TIMEOUT);
+          }
+        }
+      } catch (err) {
+        console.error('[ERROR] Failed to parse WebSocket message:', err);
+      }
+    });
+
+    ws.on('error', (err) => {
+      console.error('[ERROR] WebSocket error:', err);
+      reject(err);
+    });
+
+    ws.on('close', () => {
+      console.error('[WARN] Disconnected from Figma WebSocket server');
+      ws = null;
+    });
+
+    // Timeout after 5 seconds
+    setTimeout(() => {
+      if (ws && ws.readyState !== WebSocket.OPEN) {
+        reject(new Error('WebSocket connection timeout'));
+      }
+    }, 5000);
   });
 }
 
@@ -93,7 +134,7 @@ function connectToFigma() {
  * @returns {Promise<string>} Success message
  */
 async function joinChannel(channel) {
-  connectToFigma();
+  await connectToFigma();
 
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     throw new Error('Not connected to WebSocket server');
@@ -128,7 +169,7 @@ async function joinChannel(channel) {
  * @returns {Promise<any>} Command result
  */
 async function sendCommandToFigma(command, params = {}, timeout = DEFAULT_TIMEOUT) {
-  connectToFigma();
+  await connectToFigma();
 
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     throw new Error('Not connected to Figma. Please connect first.');
