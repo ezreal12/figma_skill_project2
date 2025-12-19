@@ -1,9 +1,41 @@
 ---
 name: figma-document-selection
-description: Use when querying Figma documents, selections, or node information - provides 7 tools for reading document structure, getting selected elements, node details, and changing focus/selection. Requires active Figma session (use figma-session-manager first).
+description: Use when querying Figma documents, selections, or node information - provides 7 tools for reading document structure, getting selected elements, node details, and changing focus/selection. Call joinChannel() within this skill before using any functions.
 ---
 
 # Figma Document & Selection
+
+## 🚨 **CRITICAL: Read This First**
+
+**DO NOT use `figma-session-manager` before this skill.** It won't work because each skill has its own independent WebSocket connection and channel state.
+
+### ✅ Correct Usage
+
+```javascript
+const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
+
+// MUST join channel within THIS skill
+await doc.joinChannel('your-channel-name');
+
+// Wait for stability (recommended)
+await new Promise(resolve => setTimeout(resolve, 500));
+
+// Now you can use the functions
+const info = await doc.getDocumentInfo();
+```
+
+### ❌ Wrong Usage
+
+```javascript
+// ❌ This does NOT work!
+const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
+await session.joinChannel('my-project'); // Session NOT shared!
+
+const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
+const info = await doc.getDocumentInfo(); // ❌ ERROR: "Must join a channel first"
+```
+
+---
 
 ## Overview
 
@@ -11,11 +43,24 @@ Query Figma documents and selections. Provides read-only access to document stru
 
 ## Prerequisites
 
-**Active Figma session required:**
-```javascript
-const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
-await session.joinChannel('my-project');
-```
+**Before using this skill:**
+
+1. **WebSocket server running:**
+   ```bash
+   cd cursor-talk-to-figma-mcp
+   bun socket
+   ```
+
+2. **Figma plugin connected:**
+   - Open Figma file
+   - Run "Cursor Talk to Figma MCP" plugin
+   - Join the same channel name you'll use in scripts
+
+3. **Join channel within this skill:**
+   ```javascript
+   const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
+   await doc.joinChannel('your-channel-name');
+   ```
 
 ## When to Use
 
@@ -135,49 +180,174 @@ npm install
 
 **Workflow 1: Explore document structure**
 ```javascript
-// 1. Get document overview
-const info = await doc.getDocumentInfo();
-console.log('Document:', info.name);
-console.log('Pages:', info.pages.length);
+const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
 
-// 2. Get current selection
-const sel = await doc.getSelection();
-console.log('Selected:', sel.count, 'nodes');
+(async () => {
+  try {
+    // STEP 1: Join channel first!
+    await doc.joinChannel('my-channel');
+    console.log('✓ Channel joined\n');
 
-// 3. Get detailed info
-const details = await doc.readMyDesign();
-console.log('Details:', details);
+    // Wait for stability
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    // STEP 2: Get document overview
+    const info = await doc.getDocumentInfo();
+    console.log('Document:', info.name);
+    console.log('Pages:', info.pages.length);
+
+    // STEP 3: Get current selection
+    const sel = await doc.getSelection();
+    console.log('Selected:', sel.count, 'nodes');
+
+    // STEP 4: Get detailed info
+    const details = await doc.readMyDesign();
+    console.log('Details:', details);
+
+  } catch (error) {
+    console.error('Error:', error.message);
+  }
+})();
 ```
 
-**Workflow 2: Navigate to specific elements**
+**Workflow 2: Navigate to specific node and analyze**
 ```javascript
-// 1. Find node ID from document structure
-const info = await doc.getDocumentInfo();
-const frameId = info.pages[0].children[0].id;
+const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
 
-// 2. Focus on that node
-await doc.setFocus(frameId);
+(async () => {
+  try {
+    // STEP 1: Join channel
+    await doc.joinChannel('my-channel');
+    console.log('✓ Channel joined\n');
 
-// 3. Get its details
-const frameInfo = await doc.getNodeInfo(frameId);
-console.log(frameInfo);
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    // STEP 2: Get document info to find nodes
+    const info = await doc.getDocumentInfo();
+    const frameId = info.pages[0].children[0].id;
+    console.log('Found frame:', frameId);
+
+    // STEP 3: Focus on that node (selects it in Figma)
+    await doc.setFocus(frameId);
+    console.log('✓ Focus set\n');
+
+    await new Promise(resolve => setTimeout(resolve, 300));
+
+    // STEP 4: Get detailed node information
+    const frameInfo = await doc.getNodeInfo(frameId);
+    console.log('Node:', frameInfo.name);
+    console.log('Type:', frameInfo.type);
+    console.log('Size:', frameInfo.absoluteBoundingBox);
+    console.log('Children:', frameInfo.children?.length || 0);
+
+  } catch (error) {
+    console.error('Error:', error.message);
+  }
+})();
+```
+
+**Workflow 3: Analyze specific node by ID**
+```javascript
+// Real-world example: analyzing node 1:349
+const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
+
+(async () => {
+  try {
+    // Join channel
+    await doc.joinChannel('emin2eyt');
+    console.log('✓ Channel joined\n');
+
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    // Set focus on target node
+    console.log('Setting focus on node 1:349...');
+    await doc.setFocus('1:349');
+    console.log('✓ Focus set\n');
+
+    await new Promise(resolve => setTimeout(resolve, 300));
+
+    // Get node info
+    const nodeInfo = await doc.getNodeInfo('1:349');
+    console.log('Node name:', nodeInfo.name);
+    console.log('Type:', nodeInfo.type);
+    console.log('Position:', nodeInfo.absoluteBoundingBox);
+    console.log('Fill color:', nodeInfo.fills?.[0]?.color);
+
+    // Get detailed design info
+    const designInfo = await doc.readMyDesign();
+    console.log('\nDetailed design info:', JSON.stringify(designInfo, null, 2));
+
+  } catch (error) {
+    console.error('Error:', error.message);
+  }
+})();
 ```
 
 ## Error Handling
 
-**"Not connected to Figma"**
-- **Fix:** Use figma-session-manager first
+### Error: "Must join a channel first"
 
-**"Must join a channel first"**
-- **Fix:** Call `session.joinChannel('name')` first
+**Symptom:** You get this error when calling any function.
 
-**"Node not found"**
-- **Cause:** Invalid node ID
-- **Fix:** Verify node exists with getDocumentInfo()
+**Cause:** You didn't call `joinChannel()` within THIS skill.
+
+**Solution:**
+```javascript
+const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
+await doc.joinChannel('your-channel-name'); // ✅ Call within this skill!
+```
+
+**WRONG Solution (doesn't work):**
+```javascript
+// ❌ This does NOT work - sessions are not shared
+const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
+await session.joinChannel('name'); // Session NOT shared with this skill!
+```
+
+### Error: "Join channel request timed out"
+
+**Cause:**
+- WebSocket server not running
+- Figma plugin not connected
+- Channel name mismatch
+
+**Solution:**
+1. Check server: `ps aux | grep "bun socket"`
+2. Restart plugin in Figma
+3. Verify channel name matches exactly
+
+### Error: "Request timed out after 30000ms"
+
+**Cause:** Figma plugin not responding.
+
+**Solution:**
+1. Restart Figma plugin
+2. Re-join channel in plugin
+3. Focus correct Figma file
+
+### Error: "Node not found"
+
+**Cause:** Invalid node ID or node doesn't exist.
+
+**Solution:**
+```javascript
+// 1. Get document info to see available nodes
+const info = await doc.getDocumentInfo();
+console.log(JSON.stringify(info, null, 2));
+
+// 2. Verify node ID format: "1:349" (string with colon)
+const nodeInfo = await doc.getNodeInfo('1:349');
+
+// 3. Use setFocus to navigate and verify existence
+await doc.setFocus('1:349');
+```
 
 ## Notes
 
+- **Each skill has its own WebSocket connection** - you MUST call `joinChannel()` within this skill
 - All functions return JSON objects
 - Node IDs format: "pageId:nodeId" (e.g., "0:1" or "1:123")
 - Selection changes are reflected immediately in Figma
 - Read operations don't modify the design
+- Wait ~500ms after `joinChannel()` for stability
+- Wait ~300ms after `setFocus()` before querying node details

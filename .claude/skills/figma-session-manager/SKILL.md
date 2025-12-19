@@ -1,13 +1,45 @@
 ---
 name: figma-session-manager
-description: Use when starting any Figma work - establishes WebSocket connection to ws://localhost:3055 and joins a channel before using other Figma skills. Required first step for all Figma operations.
+description: Provides session management utilities for Figma WebSocket connections. NOTE - Each Figma skill has its own independent connection and channel state. You typically do NOT need this skill - instead, call joinChannel() directly within each skill you use.
 ---
 
 # Figma Session Manager
 
+## 🚨 **IMPORTANT: Read This First**
+
+**Most agents misunderstand this skill's purpose.**
+
+### ❌ Common Misconception
+
+"I need to use `figma-session-manager` first, then other skills will work."
+
+**THIS IS WRONG.** Each Figma skill has its **own independent WebSocket connection and channel state**. Joining a channel here does NOT affect other skills.
+
+### ✅ Correct Usage
+
+**You typically DON'T need this skill.** Instead:
+
+```javascript
+// ✅ CORRECT - Call joinChannel() within the skill you're using
+const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
+await doc.joinChannel('my-channel'); // Each skill has its own joinChannel()
+const info = await doc.getDocumentInfo();
+```
+
+### When to Use This Skill
+
+Only use `figma-session-manager` if:
+1. You need to check if WebSocket server is reachable
+2. You want to test channel connectivity
+3. You're debugging connection issues
+
+**For normal operations, skip this skill and use the target skill directly.**
+
+---
+
 ## Overview
 
-Manage WebSocket connections and channel sessions for Figma communication. This skill MUST be used before any other Figma skill.
+Provides session management utilities for Figma WebSocket connections. Each Figma skill manages its own connection independently.
 
 ## Prerequisites
 
@@ -106,19 +138,52 @@ bun socket
 
 ## Workflow
 
-**Standard workflow for any Figma task:**
+### ❌ WRONG Workflow (Does Not Work)
 
 ```javascript
-// 1. Start session
+// ❌ This does NOT work - sessions are not shared!
 const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
 await session.joinChannel('my-project');
 
-// 2. Use other skills (example)
 const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
+const info = await doc.getDocumentInfo(); // ❌ ERROR: "Must join a channel first"
+```
+
+**Why it fails:** Each skill has its own `currentChannel` state. The session manager's channel is NOT shared.
+
+### ✅ CORRECT Workflow (What Actually Works)
+
+```javascript
+// ✅ Join channel within each skill you use
+const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
+
+// Join channel WITHIN this skill
+await doc.joinChannel('my-project');
+
+// Wait for stability (recommended)
+await new Promise(resolve => setTimeout(resolve, 500));
+
+// Now you can use the skill's functions
+const info = await doc.getDocumentInfo();
+const nodeInfo = await doc.getNodeInfo('1:349');
+```
+
+### Using Multiple Skills
+
+If you need to use multiple skills, join the channel in each one:
+
+```javascript
+// Skill 1: Document operations
+const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
+await doc.joinChannel('my-project');
 const info = await doc.getDocumentInfo();
 
-// 3. Perform Figma operations
-// ... (create, modify, delete, etc.)
+// Skill 2: Modify text
+const text = require('./.claude/skills/figma-modify-text/scripts/figma_client.js');
+await text.joinChannel('my-project'); // Join again in this skill
+await text.updateText('1:123', 'New text');
+
+// Each skill needs its own joinChannel() call
 ```
 
 ## Implementation Details
@@ -137,7 +202,9 @@ const info = await doc.getDocumentInfo();
 
 ## Notes
 
-- **Always use this skill first** before any Figma operation
+- **You typically DON'T need this skill** - use joinChannel() within each target skill instead
+- Each Figma skill has its **own independent WebSocket connection**
+- Channel state is **NOT shared** between skills
 - One channel per session recommended
-- Channel name persists across reconnections
-- WebSocket client reused by all Figma skills
+- Channel name persists across reconnections within the same skill
+- If using multiple skills, call joinChannel() in each one with the same channel name
