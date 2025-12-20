@@ -1,6 +1,6 @@
 ---
 name: figma-scanning
-description: Use when scanning and searching Figma nodes by type or content - provides 2 tools for finding all text nodes within a subtree or filtering nodes by specific types (RECTANGLE, FRAME, TEXT, etc). Requires active Figma session (use figma-session-manager first).
+description: Use when scanning and searching Figma nodes by type or content - provides 2 tools for finding all text nodes within a subtree or filtering nodes by specific types (RECTANGLE, FRAME, TEXT, etc). Works independently or with figma-session-manager.
 ---
 
 # Figma Scanning
@@ -11,11 +11,19 @@ Scan and search Figma document nodes by type or content. Useful for finding spec
 
 ## Prerequisites
 
-**Active Figma session required:**
+**Option 1: Independent Use (Recommended - NEW)**
+```javascript
+const scanning = require('./.claude/skills/figma-scanning/scripts/figma_client.js');
+await scanning.joinChannel('my-project');  // Join directly
+```
+
+**Option 2: With Session Manager (Compatible - OLD)**
 ```javascript
 const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
 await session.joinChannel('my-project');
 ```
+
+**Both ways work!** Use whichever fits your workflow.
 
 ## When to Use
 
@@ -159,10 +167,10 @@ console.log(JSON.stringify(uniqueStrings, null, 2));
 ## Error Handling
 
 **"Not connected to Figma"**
-- **Fix:** Use figma-session-manager first
+- **Fix:** Call `scanning.joinChannel('name')` first (or use figma-session-manager)
 
 **"Must join a channel first"**
-- **Fix:** Call `session.joinChannel('name')` first
+- **Fix:** Call `joinChannel()` within this skill before using other functions
 
 **"Node not found"**
 - **Cause:** Invalid node ID

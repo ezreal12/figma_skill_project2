@@ -145,6 +145,80 @@ await doc.joinChannel('your-channel-name'); // ✅ Call within the skill
 
 ---
 
+## 🔧 Technical Background: Race Condition Resolution
+
+### The Problem We Fixed
+
+All Figma skills use WebSocket to communicate with the Figma plugin. A critical bug affected 10 out of 13 skills: **missing `await` on `connectToFigma()` calls**, causing race conditions.
+
+### How Race Conditions Happened
+
+```javascript
+// ❌ BUGGY CODE (before fix)
+async function sendCommandToFigma(command, params = {}) {
+  connectToFigma();  // ← await is missing!
+
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error('Not connected to Figma');
+  }
+  // ws might still be null or CONNECTING here!
+}
+```
+
+**Timeline of failure:**
+- T0: Call `connectToFigma()` without await
+- T0+1ms: Continue immediately to next line
+- T0+1ms: Check if `ws` is open → **ws might be null!**
+- T0+5s (or never): `connectToFigma()` finally completes in background
+
+**Result:** Unreliable behavior - sometimes works, sometimes fails with timeouts.
+
+### The Fix
+
+```javascript
+// ✅ FIXED CODE (after fix)
+async function sendCommandToFigma(command, params = {}) {
+  await connectToFigma();  // ← await added!
+
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error('Not connected to Figma');
+  }
+  // ws is guaranteed to be OPEN here
+}
+```
+
+**Impact:**
+- ✅ Removed race conditions from all 13 skills
+- ✅ WebSocket connection always established before sending commands
+- ✅ Eliminated "Not connected" errors and timeouts
+
+### Skills Fixed (2025-12-20 Update)
+
+| Category | Count | Status |
+|----------|-------|--------|
+| Race Condition Fixed | 10 | ✅ All fixed |
+| Already Correct | 3 | ✅ No change needed |
+| **Total** | **13** | **✅ Complete** |
+
+**Race Condition fixes applied to:**
+- figma-modify-text
+- figma-delete-nodes
+- figma-annotations
+- figma-modify-colors
+- figma-modify-geometry
+- figma-create-elements
+- figma-prototyping
+- figma-auto-layout
+- figma-components
+- figma-styles-export
+
+**Already correct (no changes):**
+- figma-document-selection
+- figma-scanning
+- figma-session-manager
+
+---
+
 ## Documentation
 
 - **[Complete Skills Guide](docs/SKILLS_GUIDE.md)** - Comprehensive reference

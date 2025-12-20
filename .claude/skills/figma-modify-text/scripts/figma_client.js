@@ -20,68 +20,144 @@ const pendingRequests = new Map();
  * Connect to WebSocket server
  */
 function connectToFigma() {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    return; // Already connected
+  return new Promise((resolve, reject) => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      resolve(); // Already connected
+      return;
+    }
+
+    if (ws && ws.readyState === WebSocket.CONNECTING) {
+      // Wait for connection
+      const checkState = () => {
+        if (ws.readyState === WebSocket.OPEN) {
+          resolve();
+        } else if (ws.readyState === WebSocket.CLOSED) {
+          reject(new Error('WebSocket connection failed'));
+        } else {
+          setTimeout(checkState, 50);
+        }
+      };
+      checkState();
+      return;
+    }
+
+    ws = new WebSocket(WS_URL);
+
+    ws.on('open', () => {
+      console.error('[INFO] Connected to Figma WebSocket server');
+      resolve();
+    });
+
+    ws.on('message', (data) => {
+      try {
+        const json = JSON.parse(data.toString());
+
+        // Handle responses
+        if (json.type === 'broadcast' && json.message) {
+          const msgId = json.message.id;
+          const request = pendingRequests.get(msgId);
+
+          if (request) {
+            clearTimeout(request.timeout);
+
+            if (json.message.error) {
+              request.reject(new Error(json.message.error));
+            } else {
+              request.resolve(json.message.result);
+            }
+
+            pendingRequests.delete(msgId);
+          }
+        }
+
+        // Handle system/success responses (for join, etc.)
+        if ((json.type === 'system' || json.type === 'success') && json.message) {
+          if (typeof json.message === 'object' && json.message.id) {
+            const msgId = json.message.id;
+            const request = pendingRequests.get(msgId);
+            if (request) {
+              clearTimeout(request.timeout);
+              request.resolve(json.message.result || json.message);
+              pendingRequests.delete(msgId);
+            }
+          }
+        }
+
+        // Handle progress updates (extend timeout)
+        if (json.type === 'progress_update') {
+          const msgId = json.message.id;
+          const request = pendingRequests.get(msgId);
+
+          if (request) {
+            request.lastActivity = Date.now();
+            clearTimeout(request.timeout);
+
+            // Reset timeout
+            request.timeout = setTimeout(() => {
+              if (pendingRequests.has(msgId)) {
+                pendingRequests.delete(msgId);
+                request.reject(new Error('Request to Figma timed out'));
+              }
+            }, DEFAULT_TIMEOUT);
+          }
+        }
+      } catch (err) {
+        console.error('[ERROR] Failed to parse WebSocket message:', err);
+      }
+    });
+
+    ws.on('error', (err) => {
+      console.error('[ERROR] WebSocket error:', err);
+      reject(err);
+    });
+
+    ws.on('close', () => {
+      console.error('[WARN] Disconnected from Figma WebSocket server');
+      ws = null;
+    });
+
+    // Timeout after 5 seconds
+    setTimeout(() => {
+      if (ws && ws.readyState !== WebSocket.OPEN) {
+        reject(new Error('WebSocket connection timeout'));
+      }
+    }, 5000);
+  });
+}
+
+/**
+ * Join a Figma channel
+ * @param {string} channel - Channel name
+ * @returns {Promise<void>}
+ */
+async function joinChannel(channel) {
+  if (!channel) {
+    throw new Error('Channel name required');
   }
 
-  ws = new WebSocket(WS_URL);
+  currentChannel = channel;
 
-  ws.on('open', () => {
-    console.error('[INFO] Connected to Figma WebSocket server');
-  });
+  await connectToFigma();
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error('WebSocket not connected');
+  }
 
-  ws.on('message', (data) => {
-    try {
-      const json = JSON.parse(data.toString());
+  return new Promise((resolve, reject) => {
+    const timeoutHandle = setTimeout(() => {
+      console.error('[WARN] Channel join timeout, continuing anyway');
+      resolve();
+    }, 5000);
 
-      // Handle responses
-      if (json.type === 'broadcast' && json.message) {
-        const msgId = json.message.id;
-        const request = pendingRequests.get(msgId);
+    ws.send(JSON.stringify({
+      type: 'join',
+      channel: currentChannel
+    }));
 
-        if (request) {
-          clearTimeout(request.timeout);
-
-          if (json.message.error) {
-            request.reject(new Error(json.message.error));
-          } else {
-            request.resolve(json.message.result);
-          }
-
-          pendingRequests.delete(msgId);
-        }
-      }
-
-      // Handle progress updates (extend timeout)
-      if (json.type === 'progress_update') {
-        const msgId = json.message.id;
-        const request = pendingRequests.get(msgId);
-
-        if (request) {
-          request.lastActivity = Date.now();
-          clearTimeout(request.timeout);
-
-          // Reset timeout
-          request.timeout = setTimeout(() => {
-            if (pendingRequests.has(msgId)) {
-              pendingRequests.delete(msgId);
-              request.reject(new Error('Request to Figma timed out'));
-            }
-          }, DEFAULT_TIMEOUT);
-        }
-      }
-    } catch (err) {
-      console.error('[ERROR] Failed to parse WebSocket message:', err);
-    }
-  });
-
-  ws.on('error', (err) => {
-    console.error('[ERROR] WebSocket error:', err);
-  });
-
-  ws.on('close', () => {
-    console.error('[WARN] Disconnected from Figma WebSocket server');
-    ws = null;
+    setTimeout(() => {
+      clearTimeout(timeoutHandle);
+      console.error('[INFO] Joined channel:', currentChannel);
+      resolve();
+    }, 100);
   });
 }
 
@@ -93,7 +169,7 @@ function connectToFigma() {
  * @returns {Promise<any>} Command result
  */
 async function sendCommandToFigma(command, params = {}, timeout = DEFAULT_TIMEOUT) {
-  connectToFigma();
+  await connectToFigma();
 
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     throw new Error('Not connected to Figma. Use figma-session-manager first.');
@@ -163,6 +239,7 @@ function _setWebSocket(socket) {
 }
 
 module.exports = {
+  joinChannel,
   setTextContent,
   setMultipleTextContents,
   _setChannel,

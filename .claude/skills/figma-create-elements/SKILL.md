@@ -1,6 +1,6 @@
 ---
 name: figma-create-elements
-description: Use when creating new elements in Figma - provides 3 tools for creating rectangles, frames, and text nodes. Requires active Figma session (use figma-session-manager first).
+description: Use when creating new elements in Figma - provides 3 tools for creating rectangles, frames, and text nodes. Works independently or with figma-session-manager.
 ---
 
 # Figma Create Elements
@@ -11,11 +11,19 @@ Create new elements in Figma including rectangles, frames, and text nodes. All e
 
 ## Prerequisites
 
-**Active Figma session required:**
+**Option 1: Independent Use (Recommended - NEW)**
+```javascript
+const create = require('./.claude/skills/figma-create-elements/scripts/figma_client.js');
+await create.joinChannel('my-project');  // Join directly
+```
+
+**Option 2: With Session Manager (Compatible - OLD)**
 ```javascript
 const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
 await session.joinChannel('my-project');
 ```
+
+**Both ways work!** Use whichever fits your workflow.
 
 ## When to Use
 
@@ -195,10 +203,10 @@ for (let row = 0; row < 3; row++) {
 ## Error Handling
 
 **"Not connected to Figma"**
-- **Fix:** Use figma-session-manager first
+- **Fix:** Call `create.joinChannel('name')` first (or use figma-session-manager)
 
 **"Must join a channel first"**
-- **Fix:** Call `session.joinChannel('name')` first
+- **Fix:** Call `joinChannel()` within this skill before using other functions
 
 **"Invalid dimensions"**
 - **Cause:** Width or height <= 0

@@ -1,6 +1,6 @@
 ---
 name: figma-modify-colors
-description: Use when modifying fill or stroke colors of Figma nodes - provides 2 tools for setting RGB/RGBA colors and stroke properties. Requires active Figma session (use figma-session-manager first).
+description: Use when modifying fill or stroke colors of Figma nodes - provides 2 tools for setting RGB/RGBA colors and stroke properties. Works independently or with figma-session-manager.
 ---
 
 # Figma Modify Colors
@@ -11,11 +11,19 @@ Modify fill and stroke colors for Figma nodes. Provides simple RGB/RGBA color se
 
 ## Prerequisites
 
-**Active Figma session required:**
+**Option 1: Independent Use (Recommended - NEW)**
+```javascript
+const colors = require('./.claude/skills/figma-modify-colors/scripts/figma_client.js');
+await colors.joinChannel('my-project');  // Join directly
+```
+
+**Option 2: With Session Manager (Compatible - OLD)**
 ```javascript
 const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
 await session.joinChannel('my-project');
 ```
+
+**Both ways work!** Use whichever fits your workflow.
 
 ## When to Use
 
@@ -201,10 +209,10 @@ await colors.setFillColor('1:123', color.r, color.g, color.b);
 ## Error Handling
 
 **"Not connected to Figma"**
-- **Fix:** Use figma-session-manager first
+- **Fix:** Call `colors.joinChannel('name')` first (or use figma-session-manager)
 
 **"Must join a channel first"**
-- **Fix:** Call `session.joinChannel('name')` first
+- **Fix:** Call `joinChannel()` within this skill before using other functions
 
 **"Node not found"**
 - **Cause:** Invalid node ID

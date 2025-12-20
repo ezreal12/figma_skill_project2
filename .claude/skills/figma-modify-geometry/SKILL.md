@@ -1,6 +1,6 @@
 ---
 name: figma-modify-geometry
-description: Use when modifying Figma node geometry - provides 4 tools for moving, resizing, cloning nodes, and setting corner radius. Requires active Figma session (use figma-session-manager first).
+description: Use when modifying Figma node geometry - provides 4 tools for moving, resizing, cloning nodes, and setting corner radius. Works independently or with figma-session-manager.
 ---
 
 # Figma Modify Geometry
@@ -11,11 +11,19 @@ Modify the geometric properties of Figma nodes. Provides tools for moving, resiz
 
 ## Prerequisites
 
-**Active Figma session required:**
+**Option 1: Independent Use (Recommended - NEW)**
+```javascript
+const geometry = require('./.claude/skills/figma-modify-geometry/scripts/figma_client.js');
+await geometry.joinChannel('my-project');  // Join directly
+```
+
+**Option 2: With Session Manager (Compatible - OLD)**
 ```javascript
 const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
 await session.joinChannel('my-project');
 ```
+
+**Both ways work!** Use whichever fits your workflow.
 
 ## When to Use
 
@@ -168,10 +176,10 @@ for (const node of selection.nodes) {
 ## Error Handling
 
 **"Not connected to Figma"**
-- **Fix:** Use figma-session-manager first
+- **Fix:** Call `geometry.joinChannel('name')` first (or use figma-session-manager)
 
 **"Must join a channel first"**
-- **Fix:** Call `session.joinChannel('name')` first
+- **Fix:** Call `joinChannel()` within this skill before using other functions
 
 **"Node not found"**
 - **Cause:** Invalid node ID

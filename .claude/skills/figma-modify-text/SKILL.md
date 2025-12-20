@@ -1,6 +1,6 @@
 ---
 name: figma-modify-text
-description: Use when modifying text content in Figma - provides 2 tools for updating text in single or multiple text nodes. Supports batch operations for efficient bulk text updates. Requires active Figma session (use figma-session-manager first).
+description: Use when modifying text content in Figma - provides 2 tools for updating text in single or multiple text nodes. Supports batch operations for efficient bulk text updates. Works independently or with figma-session-manager.
 ---
 
 # Figma Modify Text
@@ -11,11 +11,19 @@ Modify text content in Figma text nodes. Supports both single text updates and b
 
 ## Prerequisites
 
-**Active Figma session required:**
+**Option 1: Independent Use (Recommended - NEW)**
+```javascript
+const text = require('./.claude/skills/figma-modify-text/scripts/figma_client.js');
+await text.joinChannel('my-project');  // Join directly
+```
+
+**Option 2: With Session Manager (Compatible - OLD)**
 ```javascript
 const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
 await session.joinChannel('my-project');
 ```
+
+**Both ways work!** Use whichever fits your workflow.
 
 ## When to Use
 
@@ -138,10 +146,10 @@ await text.setMultipleTextContents(textUpdates);
 ## Error Handling
 
 **"Not connected to Figma"**
-- **Fix:** Use figma-session-manager first
+- **Fix:** Call `text.joinChannel('name')` first (or use figma-session-manager)
 
 **"Must join a channel first"**
-- **Fix:** Call `session.joinChannel('name')` first
+- **Fix:** Call `joinChannel()` within this skill before using other functions
 
 **"Node not found"**
 - **Cause:** Invalid node ID

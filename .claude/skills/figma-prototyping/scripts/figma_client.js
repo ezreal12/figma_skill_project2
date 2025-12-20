@@ -10,6 +10,7 @@ const { v4: uuidv4 } = require('uuid');
 // Configuration
 const WS_URL = 'ws://localhost:3055';
 const DEFAULT_TIMEOUT = 30000; // 30 seconds
+const JOIN_CHANNEL_TIMEOUT = 15000; // 15 seconds for joining channel // 30 seconds
 
 // State
 let ws = null;
@@ -93,7 +94,7 @@ function connectToFigma() {
  * @returns {Promise<any>} Command result
  */
 async function sendCommandToFigma(command, params = {}, timeout = DEFAULT_TIMEOUT) {
-  connectToFigma();
+  await connectToFigma();
 
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     throw new Error('Not connected to Figma. Please connect first.');
@@ -128,6 +129,40 @@ async function sendCommandToFigma(command, params = {}, timeout = DEFAULT_TIMEOU
         command: command,
         params: params
       }
+    }));
+  });
+}
+
+/**
+ * Join a Figma channel
+ * @param {string} channel - Channel name
+ * @param {number} timeoutMs - Timeout in milliseconds (default: 15000)
+ * @returns {Promise<string>} Success message
+ */
+async function joinChannel(channel, timeoutMs = JOIN_CHANNEL_TIMEOUT) {
+  await connectToFigma();
+
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error('Not connected to WebSocket server');
+  }
+
+  const id = uuidv4();
+  currentChannel = channel;
+
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      if (pendingRequests.has(id)) {
+        pendingRequests.delete(id);
+        reject(new Error(`Join channel request timed out after ${timeoutMs}ms`));
+      }
+    }, timeoutMs);
+
+    pendingRequests.set(id, { resolve, reject, timeout, lastActivity: Date.now() });
+
+    ws.send(JSON.stringify({
+      type: 'join',
+      channel: channel,
+      id: id
     }));
   });
 }
@@ -174,6 +209,7 @@ module.exports = {
   getReactions,
   setDefaultConnector,
   createConnections,
+  joinChannel,
   _setChannel,
   _setWebSocket
 };

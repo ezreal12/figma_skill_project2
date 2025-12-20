@@ -1,6 +1,6 @@
 ---
 name: figma-components
-description: Use when working with Figma components and instances - provides 4 tools for listing local components, creating instances, getting/setting instance overrides. Requires active Figma session (use figma-session-manager first).
+description: Use when working with Figma components and instances - provides 4 tools for listing local components, creating instances, getting/setting instance overrides. Works independently or with figma-session-manager.
 ---
 
 # Figma Components
@@ -11,11 +11,19 @@ Work with Figma components and instances. Provides tools for component discovery
 
 ## Prerequisites
 
-**Active Figma session required:**
+**Option 1: Independent Use (Recommended - NEW)**
+```javascript
+const components = require('./.claude/skills/figma-components/scripts/figma_client.js');
+await components.joinChannel('my-project');  // Join directly
+```
+
+**Option 2: With Session Manager (Compatible - OLD)**
 ```javascript
 const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
 await session.joinChannel('my-project');
 ```
+
+**Both ways work!** Use whichever fits your workflow.
 
 ## When to Use
 
@@ -171,10 +179,10 @@ console.log('Created 9 instances in a 3x3 grid');
 ## Error Handling
 
 **"Not connected to Figma"**
-- **Fix:** Use figma-session-manager first
+- **Fix:** Call `components.joinChannel('name')` first (or use figma-session-manager)
 
 **"Must join a channel first"**
-- **Fix:** Call `session.joinChannel('name')` first
+- **Fix:** Call `joinChannel()` within this skill before using other functions
 
 **"Component not found"**
 - **Cause:** Invalid component key

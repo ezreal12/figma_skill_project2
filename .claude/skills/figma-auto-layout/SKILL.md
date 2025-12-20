@@ -1,6 +1,6 @@
 ---
 name: figma-auto-layout
-description: Use when configuring Figma auto-layout properties - provides 5 tools for setting layout mode, padding, axis alignment, sizing modes, and item spacing. Requires active Figma session (use figma-session-manager first).
+description: Use when configuring Figma auto-layout properties - provides 5 tools for setting layout mode, padding, axis alignment, sizing modes, and item spacing. Works independently or with figma-session-manager.
 ---
 
 # Figma Auto Layout
@@ -11,11 +11,19 @@ Configure auto-layout properties for Figma frames. Provides tools for setting la
 
 ## Prerequisites
 
-**Active Figma session required:**
+**Option 1: Independent Use (Recommended - NEW)**
+```javascript
+const layout = require('./.claude/skills/figma-auto-layout/scripts/figma_client.js');
+await layout.joinChannel('my-project');  // Join directly
+```
+
+**Option 2: With Session Manager (Compatible - OLD)**
 ```javascript
 const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
 await session.joinChannel('my-project');
 ```
+
+**Both ways work!** Use whichever fits your workflow.
 
 ## When to Use
 
@@ -203,10 +211,10 @@ await layout.setLayoutSizing(container.id, 'FILL', 'FILL');
 ## Error Handling
 
 **"Not connected to Figma"**
-- **Fix:** Use figma-session-manager first
+- **Fix:** Call `layout.joinChannel('name')` first (or use figma-session-manager)
 
 **"Must join a channel first"**
-- **Fix:** Call `session.joinChannel('name')` first
+- **Fix:** Call `joinChannel()` within this skill before using other functions
 
 **"Node is not a frame"**
 - **Cause:** Auto-layout only works on frames

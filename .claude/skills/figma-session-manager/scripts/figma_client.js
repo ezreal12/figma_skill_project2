@@ -12,6 +12,7 @@ const { v4: uuidv4 } = require('uuid');
 // Configuration
 const WS_URL = 'ws://localhost:3055';
 const DEFAULT_TIMEOUT = 30000; // 30 seconds
+const JOIN_CHANNEL_TIMEOUT = 15000; // 15 seconds for joining channel
 
 // State
 let ws = null;

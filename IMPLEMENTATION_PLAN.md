@@ -1,205 +1,399 @@
-# Figma Claude Skills - 구현 계획
+# 🛠️ Figma 스킬 타임아웃 문제 - 상세 구현 계획
 
-## 목표
-WebSocket 타임아웃 문제 해결: 각 스킬이 명시적으로 "join" 메시지를 WebSocket으로 전송
-
-## 근본 원인
-`_setChannel()` 함수가 socket.ts의 필수 채널 검증을 우회할 수 없음
-
-## 솔루션
-각 스킬에 `joinChannel()` 함수 추가 및 `_setChannel()` 업그레이드
+**계획 생성일:** 2025-12-20
+**총 예상 시간:** 70분 (필수) + 60분 (선택)
+**우선순위:** 🔴 매우 높음
 
 ---
 
-## Task 1: figma-document-selection 수정
+## 📋 Executive Summary
 
-**목표:** 명시적 "join" 메시지 전송 기능 추가
+### 근본 원인
+10개 스킬의 `sendCommandToFigma()` 함수에서 `connectToFigma()` 호출 시 **await를 빠뜨림**으로 인한 **Race Condition** 발생.
 
-**상세 요구사항:**
+### 영향 범위
+- ❌ **10개 스킬:** Race Condition으로 인한 타임아웃/불안정
+- ✅ **3개 스킬:** 정상 작동
 
-1. 모듈 상태 추적
-   - `isChannelJoined` 플래그 추가
-
-2. `joinChannel()` 함수 구현
-   - WebSocket을 통해 "join" 타입 메시지 전송
-   - socket.ts로부터의 응답 기다리기
-   - 중복 join 방지 (이미 join했으면 스킵)
-   - 타임아웃 처리 (5초)
-
-3. `_setChannel()` 업그레이드
-   - 기존: 로컬 변수만 설정
-   - 개선: 자동으로 `joinChannel()` 호출
-   - 에러 처리: join 실패해도 계속 진행 (수동 join 가능)
-
-4. `sendCommandToFigma()` 개선
-   - 첫 명령 전 자동으로 `joinChannel()` 호출
-   - join 실패해도 명령 시도 (플러그인이 직접 join했을 수 있음)
-
-5. 공개 API 추가
-   - `module.exports`에 `joinChannel` 추가
-   - 기존 함수들은 유지
-
-**파일:** `.claude/skills/figma-document-selection/scripts/figma_client.js`
-
-**변경량:** ~50줄 추가
-
-**검증:**
-- [ ] joinChannel() 함수가 올바르게 "join" 메시지 전송
-- [ ] _setChannel() 호출 시 자동 join
-- [ ] sendCommandToFigma() 전 자동 join 시도
-- [ ] 기존 함수들 정상 작동 확인
+### 해결책
+- **Phase 1:** 10개 스킬에 `await` 추가 (각 1줄 수정)
+- **Phase 2:** figma-modify-text에 `joinChannel()` 함수 추가
+- **Phase 3:** 기능 테스트
+- **Phase 4:** 문서 업데이트
 
 ---
 
-## Task 2: figma-scanning 수정
+## 🚀 Phase 1: Race Condition 제거 (30분, 🔴 필수)
 
-**목표:** Task 1과 동일하게 명시적 "join" 메시지 전송 기능 추가
+### 목표
+모든 10개 버그 스킬의 `connectToFigma();` 앞에 `await` 추가
 
-**상세 요구사항:**
+### 수정할 파일 목록
 
-Task 1과 동일한 방식으로 구현:
-1. `isChannelJoined` 플래그 추가
-2. `joinChannel()` 함수 구현
-3. `_setChannel()` 업그레이드
-4. `sendCommandToFigma()` 개선
-5. 공개 API 추가
+| # | 스킬 | 파일 | 라인 |
+|---|------|------|------|
+| 1 | figma-modify-text | `.claude/skills/figma-modify-text/scripts/figma_client.js` | 136 |
+| 2 | figma-delete-nodes | `.claude/skills/figma-delete-nodes/scripts/figma_client.js` | 97 |
+| 3 | figma-annotations | `.claude/skills/figma-annotations/scripts/figma_client.js` | 129 |
+| 4 | figma-modify-colors | `.claude/skills/figma-modify-colors/scripts/figma_client.js` | 97 |
+| 5 | figma-modify-geometry | `.claude/skills/figma-modify-geometry/scripts/figma_client.js` | 97 |
+| 6 | figma-create-elements | `.claude/skills/figma-create-elements/scripts/figma_client.js` | 129 |
+| 7 | figma-prototyping | `.claude/skills/figma-prototyping/scripts/figma_client.js` | 97 |
+| 8 | figma-auto-layout | `.claude/skills/figma-auto-layout/scripts/figma_client.js` | 129 |
+| 9 | figma-components | `.claude/skills/figma-components/scripts/figma_client.js` | 98 |
+| 10 | figma-styles-export | `.claude/skills/figma-styles-export/scripts/figma_client.js` | 129 |
 
-**파일:** `.claude/skills/figma-scanning/scripts/figma_client.js`
+### 각 파일의 수정 패턴
 
-**변경량:** ~50줄 추가
+**변경 전:**
+```javascript
+async function sendCommandToFigma(command, params = {}, timeout = DEFAULT_TIMEOUT) {
+  connectToFigma();  // ❌ await 없음
+```
 
-**검증:**
-- [ ] joinChannel() 함수 정상 작동
-- [ ] _setChannel() 호출 시 자동 join
-- [ ] sendCommandToFigma() 전 자동 join 시도
-- [ ] 기존 함수들 정상 작동 확인
+**변경 후:**
+```javascript
+async function sendCommandToFigma(command, params = {}, timeout = DEFAULT_TIMEOUT) {
+  await connectToFigma();  // ✅ await 추가
+```
 
----
+### Phase 1 검증
 
-## Task 3: analyze_frame.js 수정
-
-**목표:** 스킬들의 명시적 join 호출 추가
-
-**상세 요구사항:**
-
-1. 채널 조인 단계 추가
-   - Session 1: figma-session-manager.joinChannel() → 기존
-   - Session 2: figma-document-selection.joinChannel() → 새로 추가
-   - Session 3: figma-scanning.joinChannel() → 새로 추가
-
-2. Step 1b 단계 수정
-   - 기존: doc._setChannel() / scanning._setChannel() 호출
-   - 개선: doc.joinChannel() / scanning.joinChannel() 호출
-   - 또는: _setChannel()은 이미 자동으로 join하므로 유지 가능
-
-3. 주석 수정
-   - 명시적 join이 이루어짐을 설명
-
-**파일:** `/media/heesu/hdd1/figma_skill_project2/analyze_frame.js`
-
-**변경량:** ~10줄 수정
-
-**검증:**
-- [ ] 스크립트가 타임아웃 없이 실행
-- [ ] 모든 스킬이 명시적으로 join
-- [ ] Figma 프레임 분석이 완료됨
-- [ ] 콘솔 출력이 명확함
-
----
-
-## 성공 기준
-
-모든 Task 완료 후:
-
-1. ✅ figma-document-selection이 명시적 "join" 메시지 전송
-2. ✅ figma-scanning이 명시적 "join" 메시지 전송
-3. ✅ analyze_frame.js 실행 시 타임아웃 없이 완료
-4. ✅ Figma 프레임 정보 성공적으로 조회
-5. ✅ 모든 기존 함수 정상 작동
-6. ✅ 코드 리뷰 통과
-
----
-
-## 예상 결과
-
+**검증 명령:**
 ```bash
-$ node analyze_frame.js
+# 모든 파일에서 await connectToFigma()가 있는지 확인
+for file in .claude/skills/figma-{modify-text,delete-nodes,annotations,modify-colors,modify-geometry,create-elements,prototyping,auto-layout,components,styles-export}/scripts/figma_client.js; do
+  echo "=== $file ==="
+  grep -n "await connectToFigma()" "$file" | head -1
+done
+```
 
-🚀 Starting Figma Frame Analysis...
+**예상 결과:** 모든 파일에서 "await connectToFigma();"가 표시되어야 함
 
-📍 Step 1: Joining channel "e1fn5n2x"...
-[INFO] Connected to Figma WebSocket server
-✅ Connected to channel: e1fn5n2x
+---
 
-📍 Step 2: Retrieving document structure...
-[INFO] Connected to Figma WebSocket
-✅ Document loaded: [Design Name]
-   Pages: 5
+## 🔧 Phase 2: figma-modify-text 설계 통일 (20분, 🟠 높음)
 
-📍 Step 3: Focusing on frame (ID: 1:71)...
-✅ Frame selected
+### 목표
+figma-modify-text에 `joinChannel()` 공개 함수 추가로 모든 스킬의 인터페이스 통일
 
-📍 Step 4: Analyzing frame structure...
-✅ Frame name: [Frame Name]
-   Position: (x, y)
-   Size: 800x600
+### 작업: figma-modify-text에 joinChannel() 함수 추가
 
-📍 Step 5: Scanning frame content...
-✅ Found 5 text nodes
-✅ Found 8 rectangles
-...
+**파일:** `.claude/skills/figma-modify-text/scripts/figma_client.js`
 
-✅ Analysis complete!
+**추가 위치:** 기존 `_setChannel()` 함수 바로 위
+
+**추가 코드:**
+```javascript
+/**
+ * Join a Figma channel
+ * @param {string} channel - Channel name
+ * @returns {Promise<void>}
+ */
+async function joinChannel(channel) {
+  if (!channel) {
+    throw new Error('Channel name required');
+  }
+
+  currentChannel = channel;
+
+  await connectToFigma();
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error('WebSocket not connected');
+  }
+
+  return new Promise((resolve, reject) => {
+    const timeoutHandle = setTimeout(() => {
+      console.error('[WARN] Channel join timeout, continuing anyway');
+      resolve();
+    }, 5000);
+
+    ws.send(JSON.stringify({
+      type: 'join',
+      channel: currentChannel
+    }));
+
+    setTimeout(() => {
+      clearTimeout(timeoutHandle);
+      console.error('[INFO] Joined channel:', currentChannel);
+      resolve();
+    }, 100);
+  });
+}
+```
+
+### 추가 작업: module.exports 업데이트
+
+**변경 전:**
+```javascript
+module.exports = {
+  setTextContent,
+  setMultipleTextContents,
+  _setChannel,
+  _setWebSocket
+};
+```
+
+**변경 후:**
+```javascript
+module.exports = {
+  joinChannel,              // ← 새로 추가
+  setTextContent,
+  setMultipleTextContents,
+  _setChannel,              // ← 유지 (하위호환성)
+  _setWebSocket             // ← 유지 (하위호환성)
+};
+```
+
+### Phase 2 검증
+
+**검증 명령:**
+```bash
+# joinChannel 함수가 있는지 확인
+grep -n "async function joinChannel" .claude/skills/figma-modify-text/scripts/figma_client.js
+
+# module.exports에 joinChannel이 있는지 확인
+grep -A 5 "module.exports" .claude/skills/figma-modify-text/scripts/figma_client.js | grep joinChannel
 ```
 
 ---
 
-## 리스크 및 대응
+## ✅ Phase 3: 기능 테스트 (20분, 🔴 필수)
 
-| 리스크 | 영향 | 대응 |
-|--------|------|------|
-| 기존 함수 깨짐 | High | 철저한 코드 리뷰 |
-| join 중복 호출 | Low | 중복 방지 로직 추가 |
-| 타임아웃 여전히 발생 | High | 근본 원인 재확인 (가설 검증됨) |
-| WebSocket 에러 | Medium | 에러 로깅 추가 |
+### 테스트 1: figma-modify-text 독립 실행
 
----
+**테스트 파일:** `.claude/skills/figma-modify-text/test-phase3.js`
 
-## 타임라인
+```javascript
+const text = require('./.claude/skills/figma-modify-text/scripts/figma_client.js');
 
-- Task 1: ~20분
-- Task 1 코드 리뷰: ~5분
-- Task 2: ~20분
-- Task 2 코드 리뷰: ~5분
-- Task 3: ~5분
-- Task 3 코드 리뷰: ~5분
-- 최종 검증: ~5분
+async function test() {
+  try {
+    console.log('🧪 Testing figma-modify-text with new joinChannel()...');
+    
+    // Step 1: joinChannel 호출
+    console.log('  Step 1: Joining channel...');
+    await text.joinChannel('vudt5pln');
+    console.log('  ✅ Channel joined successfully');
 
-**총 예상 시간:** ~65분
+    // Step 2: 텍스트 수정
+    console.log('  Step 2: Setting text content...');
+    const result = await text.setTextContent('1:366', 'Phase 3 Test - ' + new Date().toISOString());
+    console.log('  ✅ Text updated successfully');
 
----
+    console.log('\n✅ PASS: figma-modify-text now works independently!\n');
+    process.exit(0);
+  } catch (err) {
+    console.error('\n❌ FAIL:', err.message);
+    process.exit(1);
+  }
+}
 
-## 중요 노트
+test();
+```
 
-1. **socket.ts와 server.ts는 수정하지 않음**
-   - 원본 코드 존중
-   - 오직 스킬 코드만 수정
+**실행:**
+```bash
+node .claude/skills/figma-modify-text/test-phase3.js
+```
 
-2. **가설 검증 완료**
-   - hypothesis_test.js에서 "join" 메시지 유효성 확인됨
-   - 따라서 구현은 반드시 성공해야 함
-
-3. **기존 기능 유지**
-   - _setChannel() 호출 패턴 유지 (자동 join 수행)
-   - module.exports의 공개 API 유지
-
-4. **오류 처리**
-   - join 실패해도 명령 시도 (플러그인이 이미 join했을 수 있음)
-   - 타임아웃 처리 철저히
-   - 에러 로깅 추가
+**예상 결과:** ✅ PASS
 
 ---
 
-**계획 작성자:** Systematic Debugging Phase 4
-**기반:** COMPREHENSIVE_ANALYSIS_REPORT.md
-**검증 상태:** ✅ 가설 검증 완료
+### 테스트 2: figma-scanning 검증
+
+**테스트 파일:** `.claude/skills/figma-scanning/test-phase3.js`
+
+```javascript
+const scanning = require('./.claude/skills/figma-scanning/scripts/figma_client.js');
+
+async function test() {
+  try {
+    console.log('🧪 Testing figma-scanning after Race Condition fix...');
+    
+    await scanning.joinChannel('vudt5pln');
+    console.log('  ✅ Channel joined');
+
+    const info = await scanning.getNodeInfo('1:366');
+    console.log('  ✅ Node info retrieved');
+
+    console.log('\n✅ PASS: figma-scanning works correctly\n');
+    process.exit(0);
+  } catch (err) {
+    console.error('\n❌ FAIL:', err.message);
+    process.exit(1);
+  }
+}
+
+test();
+```
+
+---
+
+### 테스트 3: 안정성 테스트 (반복 실행)
+
+**테스트 파일:** `.claude/skills/figma-modify-text/test-phase3-repeat.js`
+
+```javascript
+const text = require('./.claude/skills/figma-modify-text/scripts/figma_client.js');
+
+async function repeatTest() {
+  const iterations = 5;
+  let passed = 0;
+  
+  for (let i = 1; i <= iterations; i++) {
+    try {
+      console.log(`  Iteration ${i}/${iterations}...`);
+      await text.joinChannel('vudt5pln');
+      await text.setTextContent('1:366', `Repeat test iteration ${i}`);
+      console.log(`    ✅ Success`);
+      passed++;
+    } catch (err) {
+      console.error(`    ❌ Failed: ${err.message}`);
+    }
+  }
+
+  console.log(`\n${passed}/${iterations} iterations passed`);
+  process.exit(passed === iterations ? 0 : 1);
+}
+
+repeatTest();
+```
+
+---
+
+## 📚 Phase 4: 문서 업데이트 (30분, 🟢 선택)
+
+### 작업 4-1: README.md에 기술 배경 추가
+
+**추가 섹션 위치:** README.md의 "Troubleshooting" 섹션 뒤
+
+**추가 내용:**
+```markdown
+## 🔧 기술적 배경: Race Condition 해결
+
+### 왜 타임아웃이 발생했나?
+
+모든 Figma 스킬은 WebSocket을 통해 플러그인과 통신합니다. JavaScript의 비동기 프로그래밍에서 흔한 실수가 이 프로젝트에서도 발생했습니다.
+
+### 버그: await 빼먹음
+
+```javascript
+// ❌ 버그 있는 코드 (수정 전)
+async function sendCommandToFigma(command, params = {}) {
+  connectToFigma();  // ← await 없음! 
+
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error('Not connected to Figma');
+  }
+  // Race condition: ws가 null일 수 있음
+}
+```
+
+### 수정: await 추가
+
+```javascript
+// ✅ 수정된 코드
+async function sendCommandToFigma(command, params = {}) {
+  await connectToFigma();  // ← await 추가
+
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error('Not connected to Figma');
+  }
+  // 안정적: ws는 반드시 OPEN
+}
+```
+
+### 2025-12-20 수정사항
+
+- **10개 스킬 수정:** Race Condition 제거 (await 추가)
+- **figma-modify-text 개선:** joinChannel() 함수 추가
+- **3개 스킬:** 이미 정상 작동 중 (await 있음)
+```
+
+---
+
+### 작업 4-2: 각 SKILL.md 업데이트 (예: figma-modify-text)
+
+**파일:** `.claude/skills/figma-modify-text/SKILL.md`
+
+**추가 섹션:**
+```markdown
+## 독립적 사용 (2025-12-20 신기능)
+
+figma-modify-text는 이제 session manager 없이도 독립적으로 사용 가능합니다.
+
+### 방법 1: 독립 사용 (권장)
+
+```javascript
+const text = require('./.claude/skills/figma-modify-text/scripts/figma_client.js');
+
+// 채널 입장
+await text.joinChannel('your-channel-id');
+
+// 텍스트 수정
+await text.setTextContent('1:366', 'New text');
+
+// 여러 노드 동시 수정
+await text.setMultipleTextContents([
+  { nodeId: '1:366', content: 'Text 1' },
+  { nodeId: '2:450', content: 'Text 2' }
+]);
+```
+
+### 방법 2: Session Manager 사용 (기존 방식 호환)
+
+```javascript
+const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
+const text = require('./.claude/skills/figma-modify-text/scripts/figma_client.js');
+
+await session.joinChannel('your-channel-id');
+await text.setTextContent('1:366', 'New text');
+```
+```
+
+---
+
+## 📊 최종 검증 및 성공 기준
+
+### 성공 기준 체크리스트
+
+```
+✅ Code Level
+  ☐ Phase 1: 모든 10개 파일에 await 추가 확인
+  ☐ Phase 1: grep으로 수정 검증
+  ☐ Phase 2: figma-modify-text에 joinChannel() 추가 확인
+  ☐ Phase 2: module.exports에 joinChannel 등재 확인
+
+✅ Functional Level
+  ☐ Phase 3: figma-modify-text 독립 테스트 통과
+  ☐ Phase 3: figma-scanning 검증 통과
+  ☐ Phase 3: 반복 테스트 5회 이상 통과 (타임아웃 없음)
+
+✅ Documentation Level
+  ☐ Phase 4: README.md 기술적 배경 추가
+  ☐ Phase 4: figma-modify-text SKILL.md 업데이트
+  ☐ Phase 4: 나머지 스킬 SKILL.md 업데이트
+```
+
+---
+
+## ⏱️ 시간 배분
+
+| Phase | 작업 | 예상 시간 | 필수 여부 |
+|-------|------|---------|---------|
+| 1 | 10개 파일 수정 | 15분 | 🔴 필수 |
+| 1 | 검증 | 5분 | 🔴 필수 |
+| 2 | figma-modify-text 수정 | 10분 | 🟠 높음 |
+| 2 | 검증 | 5분 | 🟠 높음 |
+| 3 | 테스트 작성 및 실행 | 20분 | 🔴 필수 |
+| **합계** | **필수 작업** | **70분** | |
+| 4 | 문서 업데이트 | 30분 | 🟢 선택 |
+| **총계** | **전체** | **100분** | |
+
+---
+
+**상태:** 🟢 구현 준비 완료
+**계획 작성자:** Claude Code  
+**작성일:** 2025-12-20

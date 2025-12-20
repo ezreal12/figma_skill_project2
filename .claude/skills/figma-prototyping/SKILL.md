@@ -1,6 +1,6 @@
 ---
 name: figma-prototyping
-description: Use when working with Figma prototype reactions and connections - provides 3 tools for getting reactions, setting default connector, and creating connections between nodes. Requires active Figma session (use figma-session-manager first).
+description: Use when working with Figma prototype reactions and connections - provides 3 tools for getting reactions, setting default connector, and creating connections between nodes. Works independently or with figma-session-manager.
 ---
 
 # Figma Prototyping
@@ -11,11 +11,19 @@ Work with Figma prototype reactions and connections. Provides tools for getting 
 
 ## Prerequisites
 
-**Active Figma session required:**
+**Option 1: Independent Use (Recommended - NEW)**
+```javascript
+const proto = require('./.claude/skills/figma-prototyping/scripts/figma_client.js');
+await proto.joinChannel('my-project');  // Join directly
+```
+
+**Option 2: With Session Manager (Compatible - OLD)**
 ```javascript
 const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
 await session.joinChannel('my-project');
 ```
+
+**Both ways work!** Use whichever fits your workflow.
 
 ## When to Use
 
@@ -145,10 +153,10 @@ console.log('Prototype flow:', reactions);
 ## Error Handling
 
 **"Not connected to Figma"**
-- **Fix:** Use figma-session-manager first
+- **Fix:** Call `proto.joinChannel('name')` first (or use figma-session-manager)
 
 **"Must join a channel first"**
-- **Fix:** Call `session.joinChannel('name')` first
+- **Fix:** Call `joinChannel()` within this skill before using other functions
 
 **"Invalid node ID"**
 - **Cause:** Node doesn't exist

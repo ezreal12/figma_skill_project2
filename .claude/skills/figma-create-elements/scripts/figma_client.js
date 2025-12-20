@@ -126,7 +126,7 @@ async function joinChannel(channel) {
  * @returns {Promise<any>} Command result
  */
 async function sendCommandToFigma(command, params = {}, timeout = DEFAULT_TIMEOUT) {
-  connectToFigma();
+  await connectToFigma();
 
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     throw new Error('Not connected to Figma. Please connect first.');
@@ -237,6 +237,7 @@ function _setWebSocket(socket) {
 }
 
 module.exports = {
+  joinChannel,
   createRectangle,
   createFrame,
   createText,

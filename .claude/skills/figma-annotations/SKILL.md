@@ -1,6 +1,6 @@
 ---
 name: figma-annotations
-description: Use when managing Figma annotations - provides 3 tools for getting annotations from nodes, setting single annotations, and batch setting multiple annotations. Requires active Figma session (use figma-session-manager first).
+description: Use when managing Figma annotations - provides 3 tools for getting annotations from nodes, setting single annotations, and batch setting multiple annotations. Supports batch operations for efficient bulk updates. Works independently or with figma-session-manager.
 ---
 
 # Figma Annotations
@@ -11,11 +11,19 @@ Manage annotations on Figma nodes. Provides tools to read and write annotation d
 
 ## Prerequisites
 
-**Active Figma session required:**
+**Option 1: Independent Use (Recommended - NEW)**
+```javascript
+const annotations = require('./.claude/skills/figma-annotations/scripts/figma_client.js');
+await annotations.joinChannel('my-project');  // Join directly
+```
+
+**Option 2: With Session Manager (Compatible - OLD)**
 ```javascript
 const session = require('./.claude/skills/figma-session-manager/scripts/figma_client.js');
 await session.joinChannel('my-project');
 ```
+
+**Both ways work!** Use whichever fits your workflow.
 
 ## When to Use
 
@@ -179,10 +187,10 @@ await annotations.setMultipleAnnotations(annotationsToAdd);
 ## Error Handling
 
 **"Not connected to Figma"**
-- **Fix:** Use figma-session-manager first
+- **Fix:** Call `annotations.joinChannel('name')` first (or use figma-session-manager)
 
 **"Must join a channel first"**
-- **Fix:** Call `session.joinChannel('name')` first
+- **Fix:** Call `joinChannel()` within this skill before using other functions
 
 **"Node not found"**
 - **Cause:** Invalid node ID
