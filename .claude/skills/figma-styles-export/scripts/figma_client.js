@@ -185,10 +185,28 @@ function isConnected() {
 
 /**
  * Get all styles in the current document
- * @returns {Promise<object>} Object containing all styles (text, color, effect, grid)
+ * @returns {Promise<object>} Object with { data, meta } structure
  */
 async function getStyles() {
-  return await sendCommandToFigma('get_styles');
+  const response = await sendCommandToFigma('get_styles');
+
+  return {
+    data: {
+      textStyles: response.textStyles || [],
+      colorStyles: response.colorStyles || [],
+      effectStyles: response.effectStyles || [],
+      gridStyles: response.gridStyles || []
+    },
+    meta: {
+      success: true,
+      message: 'All styles retrieved',
+      textStyleCount: response.textStyles?.length || 0,
+      colorStyleCount: response.colorStyles?.length || 0,
+      effectStyleCount: response.effectStyles?.length || 0,
+      gridStyleCount: response.gridStyles?.length || 0,
+      timestamp: Date.now()
+    }
+  };
 }
 
 /**
@@ -196,10 +214,24 @@ async function getStyles() {
  * @param {string} nodeId - Node ID to export
  * @param {string} format - Export format: 'PNG', 'JPG', 'SVG', 'PDF' (default: 'PNG')
  * @param {number} scale - Export scale (default: 1)
- * @returns {Promise<object>} Export result with image data
+ * @returns {Promise<object>} Object with { data, meta } structure
  */
 async function exportNodeAsImage(nodeId, format = 'PNG', scale = 1) {
-  return await sendCommandToFigma('export_node_as_image', { nodeId, format, scale });
+  const response = await sendCommandToFigma('export_node_as_image', { nodeId, format, scale });
+
+  return {
+    data: {
+      nodeId: nodeId,
+      format: format,
+      scale: scale,
+      imageData: response.data || response.imageData || response
+    },
+    meta: {
+      success: true,
+      message: `Exported as ${format}`,
+      timestamp: Date.now()
+    }
+  };
 }
 
 module.exports = {

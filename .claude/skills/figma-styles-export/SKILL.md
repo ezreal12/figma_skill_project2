@@ -25,6 +25,81 @@ await session.joinChannel('my-project');
 
 **Both ways work!** Use whichever fits your workflow.
 
+## ⚠️ 중요: 반환값 구조 변경 (Phase 5)
+
+### 새로운 표준 반환값 구조
+
+**모든 함수가 다음 구조를 반환합니다:**
+
+```javascript
+{
+  data: Object,              // ← 실제 데이터는 여기!
+  meta: {
+    success: boolean,        // 성공 여부
+    message: string,         // 상태 메시지
+    [추가 정보]: ...,        // 함수별 메타데이터
+    timestamp: number        // 실행 시간
+  }
+}
+```
+
+### 사용 방법
+
+**✅ 올바른 사용:**
+```javascript
+const result = await styles.getStyles();
+const textStyles = result.data.textStyles;  // ← result.data로 접근!
+
+console.log(`총 ${result.meta.textStyleCount}개 텍스트 스타일`);
+console.log(`총 ${result.meta.colorStyleCount}개 컬러 스타일`);
+```
+
+**❌ 잘못된 사용:**
+```javascript
+const allStyles = await styles.getStyles();
+console.log(allStyles.textStyles);  // ❌ undefined
+```
+
+### 함수별 반환값 구조
+
+#### getStyles()
+```javascript
+{
+  data: {
+    textStyles: Array,
+    colorStyles: Array,
+    effectStyles: Array,
+    gridStyles: Array
+  },
+  meta: {
+    success: true,
+    message: 'All styles retrieved',
+    textStyleCount: number,
+    colorStyleCount: number,
+    effectStyleCount: number,
+    gridStyleCount: number,
+    timestamp: number
+  }
+}
+```
+
+#### exportNodeAsImage()
+```javascript
+{
+  data: {
+    nodeId: string,
+    format: string,
+    scale: number,
+    imageData: string  // base64 or raw data
+  },
+  meta: {
+    success: true,
+    message: string,
+    timestamp: number
+  }
+}
+```
+
 ## When to Use
 
 Use when user asks to:
@@ -115,10 +190,14 @@ npm install
 **Workflow 1: Export design system styles**
 ```javascript
 // 1. Get all styles
-const allStyles = await styles.getStyles();
+const result = await styles.getStyles();
+const allStyles = result.data;  // ← result.data로 접근
+
+console.log(`총 ${result.meta.textStyleCount}개 텍스트 스타일`);
+console.log(`총 ${result.meta.colorStyleCount}개 컬러 스타일`);
 
 // 2. Process text styles
-console.log('Text Styles:');
+console.log('\nText Styles:');
 allStyles.textStyles.forEach(style => {
   console.log(`- ${style.name}: ${style.fontSize}px ${style.fontFamily}`);
 });
@@ -135,33 +214,43 @@ allStyles.colorStyles.forEach(style => {
 const doc = require('./.claude/skills/figma-document-selection/scripts/figma_client.js');
 
 // 1. Get all components
-const info = await doc.getDocumentInfo();
+const docResult = await doc.getDocumentInfo();
+const info = docResult.data;  // ← result.data로 접근
 const components = info.pages[0].children.filter(n => n.type === 'COMPONENT');
 
 // 2. Export each as PNG
 for (const comp of components) {
-  const result = await styles.exportNodeAsImage(comp.id, 'PNG', 2);
+  const exportResult = await styles.exportNodeAsImage(comp.id, 'PNG', 2);
   console.log(`Exported: ${comp.name} (${comp.id})`);
-  // Save result.data to file...
+  console.log(`Format: ${exportResult.data.format}, Scale: ${exportResult.data.scale}`);
+  // Save exportResult.data.imageData to file...
 }
 ```
 
 **Workflow 3: Export selected nodes in multiple formats**
 ```javascript
 // 1. Get current selection
-const selection = await doc.getSelection();
+const selectionResult = await doc.getSelection();
+const nodes = selectionResult.data;  // ← result.data로 접근
 
 // 2. Export in all formats
-for (const node of selection.nodes) {
-  const png = await styles.exportNodeAsImage(node.id, 'PNG', 1);
-  const svg = await styles.exportNodeAsImage(node.id, 'SVG', 1);
-  const pdf = await styles.exportNodeAsImage(node.id, 'PDF', 1);
+for (const node of nodes) {
+  const pngResult = await styles.exportNodeAsImage(node.id, 'PNG', 1);
+  const svgResult = await styles.exportNodeAsImage(node.id, 'SVG', 1);
+  const pdfResult = await styles.exportNodeAsImage(node.id, 'PDF', 1);
 
-  console.log(`Exported ${node.name}:`, { png, svg, pdf });
+  console.log(`Exported ${node.name}:`);
+  console.log(`  PNG: ${pngResult.data.imageData.length} bytes`);
+  console.log(`  SVG: ${svgResult.data.imageData.length} bytes`);
+  console.log(`  PDF: ${pdfResult.data.imageData.length} bytes`);
 }
 ```
 
 ## Error Handling
+
+**"Cannot read property 'textStyles' of undefined"**
+- **원인:** `result`를 직접 접근하려고 함
+- **수정:** `const styles = result.data;`로 변경
 
 **"Not connected to Figma"**
 - **Fix:** Call `styles.joinChannel('name')` first (or use figma-session-manager)
@@ -179,6 +268,10 @@ for (const node of selection.nodes) {
   - Node has no visible content
   - Unsupported node type
 - **Fix:** Check node visibility and type
+
+**"Unknown property 'textStyleCount'"**
+- **원인:** `result.textStyleCount`를 직접 접근하려고 함
+- **수정:** `result.meta.textStyleCount`로 접근
 
 ## Notes
 
