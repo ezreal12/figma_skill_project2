@@ -172,28 +172,62 @@ async function joinChannel(channel, timeoutMs = JOIN_CHANNEL_TIMEOUT) {
 /**
  * Get prototype reactions for specified nodes
  * @param {string[]} nodeIds - Array of node IDs
- * @returns {Promise<any>} Reactions data
+ * @returns {Promise<{data: any[], meta: object}>} Reactions data with metadata
  */
 async function getReactions(nodeIds) {
-  return await sendCommandToFigma('get_reactions', { nodeIds });
+  const response = await sendCommandToFigma('get_reactions', { nodeIds });
+
+  return {
+    data: response.reactions || [],
+    meta: {
+      success: true,
+      message: `Retrieved reactions for ${nodeIds.length} node(s)`,
+      nodeCount: nodeIds.length,
+      reactionCount: (response.reactions || []).length,
+      timestamp: Date.now()
+    }
+  };
 }
 
 /**
  * Set default connector style for prototyping
  * @param {string} connectorId - Connector ID (optional)
- * @returns {Promise<any>} Result
+ * @returns {Promise<{data: object, meta: object}>} Result with metadata
  */
 async function setDefaultConnector(connectorId) {
-  return await sendCommandToFigma('set_default_connector', { connectorId });
+  const response = await sendCommandToFigma('set_default_connector', { connectorId });
+
+  return {
+    data: {
+      connectorId: connectorId
+    },
+    meta: {
+      success: response.success !== false,
+      message: response.message || 'Default connector set',
+      timestamp: Date.now()
+    }
+  };
 }
 
 /**
  * Create prototype connections between nodes
  * @param {Array} connections - Array of connection objects
- * @returns {Promise<any>} Result
+ * @returns {Promise<{data: object, meta: object}>} Result with metadata
  */
 async function createConnections(connections) {
-  return await sendCommandToFigma('create_connections', { connections });
+  const response = await sendCommandToFigma('create_connections', { connections });
+
+  return {
+    data: {
+      connectionCount: connections.length,
+      createdConnections: response.createdIds || []
+    },
+    meta: {
+      success: response.success !== false,
+      message: `Created ${connections.length} connection(s)`,
+      timestamp: Date.now()
+    }
+  };
 }
 
 // Internal state setters (for session manager)

@@ -172,10 +172,20 @@ async function joinChannel(channel, timeoutMs = JOIN_CHANNEL_TIMEOUT) {
 
 /**
  * Get all local components in the current file
- * @returns {Promise<Array>} Array of component objects with key, name, description
+ * @returns {Promise<{data: Array, meta: object}>} Standardized return value with data and meta
  */
 async function getLocalComponents() {
-  return await sendCommandToFigma('get_local_components');
+  const result = await sendCommandToFigma('get_local_components');
+
+  return {
+    data: result || [],
+    meta: {
+      success: true,
+      message: `Retrieved ${result?.length || 0} local components`,
+      componentCount: result?.length || 0,
+      timestamp: Date.now()
+    }
+  };
 }
 
 /**
@@ -183,24 +193,47 @@ async function getLocalComponents() {
  * @param {string} componentKey - Component key to instantiate
  * @param {number} x - X position
  * @param {number} y - Y position
- * @returns {Promise<object>} Created instance node information
+ * @returns {Promise<{data: object, meta: object}>} Standardized return value with instance data and meta
  */
 async function createComponentInstance(componentKey, x, y) {
-  return await sendCommandToFigma('create_component_instance', {
+  const result = await sendCommandToFigma('create_component_instance', {
     componentKey,
     x,
     y
   });
+
+  return {
+    data: result,
+    meta: {
+      success: true,
+      message: `Instance created at (${x}, ${y})`,
+      instanceId: result?.id,
+      componentKey: componentKey,
+      position: { x, y },
+      timestamp: Date.now()
+    }
+  };
 }
 
 /**
  * Get overrides from a component instance
  * @param {string} nodeId - Instance node ID (optional, uses selection if not provided)
- * @returns {Promise<object>} Override information
+ * @returns {Promise<{data: object, meta: object}>} Standardized return value with overrides data and meta
  */
 async function getInstanceOverrides(nodeId) {
   const params = nodeId ? { nodeId } : {};
-  return await sendCommandToFigma('get_instance_overrides', params);
+  const result = await sendCommandToFigma('get_instance_overrides', params);
+
+  return {
+    data: result?.overrides || {},
+    meta: {
+      success: true,
+      message: 'Instance overrides retrieved',
+      sourceInstanceId: result?.sourceInstanceId,
+      overrideCount: Object.keys(result?.overrides || {}).length,
+      timestamp: Date.now()
+    }
+  };
 }
 
 /**
