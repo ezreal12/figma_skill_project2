@@ -154,16 +154,41 @@ async function sendCommandToFigma(command, params = {}, timeout = DEFAULT_TIMEOU
 
 /**
  * Get information about the current Figma document
+ * @returns {Promise<{data: Object, meta: Object}>} Document info with metadata
  */
 async function getDocumentInfo() {
-  return await sendCommandToFigma('get_document_info');
+  const result = await sendCommandToFigma('get_document_info');
+
+  return {
+    data: result,
+    meta: {
+      success: true,
+      message: 'Document info retrieved',
+      pageCount: result?.pages?.length || 0,
+      timestamp: Date.now()
+    }
+  };
 }
 
 /**
  * Get information about the current selection
+ * @returns {Promise<{data: Array, meta: Object}>} Selected nodes with metadata
  */
 async function getSelection() {
-  return await sendCommandToFigma('get_selection');
+  const result = await sendCommandToFigma('get_selection');
+
+  // Handle result structure - may be array or object with nodes property
+  const nodes = Array.isArray(result) ? result : (result?.nodes || []);
+
+  return {
+    data: nodes,
+    meta: {
+      success: true,
+      message: `Retrieved ${nodes.length} selected nodes`,
+      nodeCount: nodes.length,
+      timestamp: Date.now()
+    }
+  };
 }
 
 /**
@@ -176,9 +201,21 @@ async function readMyDesign() {
 /**
  * Get detailed information about a specific node
  * @param {string} nodeId - Node ID
+ * @returns {Promise<{data: Object, meta: Object}>} Node info with metadata
  */
 async function getNodeInfo(nodeId) {
-  return await sendCommandToFigma('get_node_info', { nodeId });
+  const result = await sendCommandToFigma('get_node_info', { nodeId });
+
+  return {
+    data: result,
+    meta: {
+      success: true,
+      message: `Retrieved info for node ${nodeId}`,
+      nodeId: nodeId,
+      nodeType: result?.type,
+      timestamp: Date.now()
+    }
+  };
 }
 
 /**
