@@ -9,7 +9,7 @@ const { v4: uuidv4 } = require('uuid');
 
 // Configuration
 const WS_URL = 'ws://localhost:3055';
-const DEFAULT_TIMEOUT = 30000; // 30 seconds
+const DEFAULT_TIMEOUT = 120000; // 120 seconds - extended to handle large documents with chunked processing
 
 // State
 let ws = null;
@@ -172,6 +172,100 @@ async function joinChannel(channel) {
 }
 
 /**
+ * Internal helper: Scan text nodes in a single node (returns { data, meta })
+ * @param {string} nodeId - Node ID to scan
+ * @returns {Promise<{data: Array, meta: Object}>}
+ */
+async function scanTextNodesInternal(nodeId) {
+  const startTime = Date.now();
+  const rawResult = await sendCommandToFigma('scan_text_nodes', { nodeId });
+  const processingTimeMs = Date.now() - startTime;
+
+  // Convert old format to new { data, meta } format
+  return {
+    data: rawResult || [],
+    meta: {
+      success: true,
+      message: `Scanned node ${nodeId}`,
+      totalNodes: rawResult?.length || 0,
+      processedNodes: rawResult?.length || 0,
+      chunks: 1,
+      autoChunked: false,
+      frameCount: 1,
+      processingTimeMs: processingTimeMs,
+      timestamp: Date.now()
+    }
+  };
+}
+
+/**
+ * Auto-chunk: Scan entire page by splitting into frames and running parallel scans
+ * @param {string} pageId - Page ID (e.g., '0:1')
+ * @returns {Promise<{data: Array, meta: Object}>}
+ */
+async function scanTextNodesWithAutoChunk(pageId) {
+  // Step 1: Get document info to retrieve frame list
+  const docInfo = await sendCommandToFigma('get_document_info', {});
+
+  if (!docInfo || !docInfo.pages || docInfo.pages.length === 0) {
+    throw new Error('No pages found in document');
+  }
+
+  const frames = docInfo.pages[0].children || [];
+
+  if (frames.length === 0) {
+    throw new Error('No frames found in document');
+  }
+
+  // Step 2: Scan all frames in parallel
+  const startTime = Date.now();
+  const results = await Promise.allSettled(
+    frames.map(frame => scanTextNodesInternal(frame.id))
+  );
+  const processingTimeMs = Date.now() - startTime;
+
+  // Step 3: Merge results
+  const allTextNodes = [];
+  let totalProcessedNodes = 0;
+  let totalChunks = 0;
+  const failedFrames = [];
+
+  for (let i = 0; i < results.length; i++) {
+    const result = results[i];
+
+    if (result.status === 'fulfilled') {
+      const frameResult = result.value;
+      allTextNodes.push(...frameResult.data);
+      totalProcessedNodes += frameResult.meta.processedNodes || 0;
+      totalChunks += frameResult.meta.chunks || 0;
+    } else {
+      failedFrames.push({
+        frameId: frames[i].id,
+        frameName: frames[i].name,
+        error: result.reason.message
+      });
+    }
+  }
+
+  // Step 4: Return standardized structure
+  return {
+    data: allTextNodes,
+    meta: {
+      success: failedFrames.length === 0,
+      message: `Auto-chunked scan complete. Found ${allTextNodes.length} text nodes across ${frames.length} frames.`,
+      totalNodes: allTextNodes.length,
+      processedNodes: totalProcessedNodes,
+      chunks: totalChunks,
+      autoChunked: true,
+      frameCount: frames.length,
+      failedFrames: failedFrames,
+      processingTimeMs: processingTimeMs,
+      timestamp: Date.now()
+    }
+  };
+}
+
+/**
  * Send command to Figma
  * @param {string} command - Command name
  * @param {object} params - Command parameters
@@ -232,20 +326,53 @@ async function sendCommandToFigma(command, params = {}, timeout = DEFAULT_TIMEOU
 /**
  * Scan all text nodes within a node
  * @param {string} nodeId - Node ID to start scanning from
- * @returns {Promise<Array>} Array of text nodes with their content
+ * @param {object} options - Options (skipAutoChunk: boolean)
+ * @returns {Promise<{data: Array, meta: Object}>} Text nodes with metadata
  */
-async function scanTextNodes(nodeId) {
-  return await sendCommandToFigma('scan_text_nodes', { nodeId });
+async function scanTextNodes(nodeId, options = {}) {
+  if (!currentChannel) {
+    throw new Error('Must join a channel first');
+  }
+
+  // Auto-chunk logic: if nodeId is '0:1' (full page) and skipAutoChunk is false
+  if (nodeId === '0:1' && !options.skipAutoChunk) {
+    console.error('[INFO] Auto-chunking enabled for full page scan');
+    return await scanTextNodesWithAutoChunk(nodeId);
+  }
+
+  // Regular scan (single frame/node)
+  console.error(`[INFO] Scanning node: ${nodeId}`);
+  return await scanTextNodesInternal(nodeId);
 }
 
 /**
  * Scan nodes by specific types
  * @param {string} nodeId - Node ID to start scanning from
  * @param {string[]} types - Array of node types to filter (e.g., ['RECTANGLE', 'FRAME', 'TEXT'])
- * @returns {Promise<Array>} Array of nodes matching the specified types
+ * @returns {Promise<{data: Array, meta: Object}>} Nodes with metadata
  */
 async function scanNodesByTypes(nodeId, types) {
-  return await sendCommandToFigma('scan_nodes_by_types', { nodeId, types });
+  if (!currentChannel) {
+    throw new Error('Must join a channel first');
+  }
+
+  const startTime = Date.now();
+  const rawResult = await sendCommandToFigma('scan_nodes_by_types', { nodeId, types });
+  const processingTimeMs = Date.now() - startTime;
+
+  // Convert to { data, meta } structure
+  return {
+    data: rawResult || [],
+    meta: {
+      success: true,
+      message: `Scanned ${rawResult?.length || 0} nodes of types: ${types.join(', ')}`,
+      totalNodes: rawResult?.length || 0,
+      processedNodes: rawResult?.length || 0,
+      chunks: 1,
+      processingTimeMs: processingTimeMs,
+      timestamp: Date.now()
+    }
+  };
 }
 
 // Internal state setters (for session manager)
