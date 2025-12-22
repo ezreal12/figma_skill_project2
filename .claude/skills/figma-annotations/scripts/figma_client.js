@@ -9,7 +9,7 @@ const { v4: uuidv4 } = require('uuid');
 
 // Configuration
 const WS_URL = 'ws://localhost:3055';
-const DEFAULT_TIMEOUT = 30000; // 30 seconds
+const DEFAULT_TIMEOUT = 120000; // 120 seconds - extended to handle large documents
 
 // State
 let ws = null;
